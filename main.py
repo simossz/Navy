@@ -8,6 +8,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import os
 from pathlib import Path
 
 import discord
@@ -17,11 +18,30 @@ from discord.ext import commands
 BASE_DIR = Path(__file__).resolve().parent
 CONFIG_PATH = BASE_DIR / "config.json"
 
-with CONFIG_PATH.open("r", encoding="utf-8") as fp:
-    CONFIG = json.load(fp)
+if CONFIG_PATH.exists():
+    try:
+        with CONFIG_PATH.open("r", encoding="utf-8") as fp:
+            CONFIG = json.load(fp)
+    except (OSError, json.JSONDecodeError) as exc:
+        raise SystemExit(f"Could not read config.json: {exc}") from exc
+else:
+    CONFIG = {}
 
-TOKEN = CONFIG.get("token", "")
-GUILD_ID = int(CONFIG["guild_id"])
+# Hosting providers commonly inject secrets as environment variables. Prefer
+# DISCORD_TOKEN, while accepting the aliases used by some bot hosts.
+TOKEN = (
+    os.getenv("DISCORD_TOKEN")
+    or os.getenv("DISCORD_BOT_TOKEN")
+    or os.getenv("BOT_TOKEN")
+    or os.getenv("TOKEN")
+    or CONFIG.get("token", "")
+)
+
+raw_guild_id = os.getenv("GUILD_ID") or os.getenv("DISCORD_GUILD_ID") or CONFIG.get("guild_id")
+try:
+    GUILD_ID = int(raw_guild_id) if raw_guild_id else None
+except (TypeError, ValueError):
+    raise SystemExit("GUILD_ID must be a numeric Discord server ID.")
 
 logging.basicConfig(
     level=logging.INFO,
@@ -59,11 +79,23 @@ bot.base_dir = BASE_DIR
 @bot.event
 async def on_ready() -> None:
     LOG.info("Connected as %s", bot.user)
+
+    # If no server ID was configured, auto-detect it only when the bot is in
+    # exactly one server. Multi-server deployments must set GUILD_ID explicitly.
+    if not bot.guild_id:
+        if len(bot.guilds) == 1:
+            bot.guild_id = bot.guilds[0].id
+            LOG.info("Auto-detected server ID: %s", bot.guild_id)
+        else:
+            LOG.error("Set GUILD_ID (or DISCORD_GUILD_ID) in the host environment.")
+            await bot.close()
+            return
+
     await bot.change_presence(
         activity=discord.Activity(type=discord.ActivityType.watching, name="/help · Navy")
     )
     try:
-        synced = await bot.tree.sync(guild=discord.Object(id=GUILD_ID))
+        synced = await bot.tree.sync(guild=discord.Object(id=bot.guild_id))
         LOG.info("Synced %d application commands", len(synced))
     except discord.HTTPException as exc:
         LOG.warning("Command sync failed: %s", exc)
@@ -92,7 +124,9 @@ async def on_command_error(interaction: discord.Interaction, error: app_commands
 
 async def main() -> None:
     if not TOKEN or TOKEN in {"YOUR_BOT_TOKEN", "IL_TUO_TOKEN_BOT"}:
-        raise SystemExit("Add the bot token to config.json.")
+        raise SystemExit(
+            "Set DISCORD_TOKEN in your hosting panel, or add a valid token to config.json."
+        )
 
     async with bot:
         for ext in COGS:
