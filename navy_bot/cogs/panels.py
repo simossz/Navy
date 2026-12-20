@@ -145,14 +145,17 @@ class PanelsCog(commands.Cog):
 
     @navy.command(name="init", description="Post or refresh the verification, rules, and roles panels")
     @is_staff()
-    async def navy_init(self, interaction: discord.Interaction) -> None:
-        guild = interaction.guild
+    async def navy_init(self, ctx: commands.Context) -> None:
+        guild = ctx.guild
         if guild is None:
-            await interaction.response.send_message(
-                "⚓ Please use this command in the Navy server.", ephemeral=True
-            )
+            message = "⚓ Please use this command in the Navy server."
+            if ctx.interaction:
+                await ctx.send(message, ephemeral=True)
+            else:
+                await ctx.send(message)
             return
-        await interaction.response.defer(ephemeral=True)
+        if ctx.interaction:
+            await ctx.defer(ephemeral=True)
 
         await self._post(find_channel(guild, "rules"), RULES_EMBED)
         await self._post(find_channel(guild, "rules"), VERIFY_EMBED, view=VerifyView())
@@ -186,9 +189,11 @@ class PanelsCog(commands.Cog):
             except discord.HTTPException as exc:
                 LOG.warning("Could not set server banner: %s", exc)
 
-        await interaction.edit_original_response(
-            content="💙 Navy verification, rules, and roles panels are ready."
-        )
+        message = "💙 Navy verification, rules, and roles panels are ready."
+        if ctx.interaction:
+            await ctx.send(message, ephemeral=True)
+        else:
+            await ctx.send(message)
 
 
 async def setup(bot: commands.Bot) -> None:
