@@ -95,8 +95,12 @@ async def on_ready() -> None:
         activity=discord.Activity(type=discord.ActivityType.watching, name="/help · Navy")
     )
     try:
-        synced = await bot.tree.sync(guild=discord.Object(id=bot.guild_id))
-        LOG.info("Synced %d application commands", len(synced))
+        target_guild = discord.Object(id=bot.guild_id)
+        # Commands declared on cogs are global by default. Copy them into the
+        # target guild before guild-scoped sync so they appear immediately.
+        bot.tree.copy_global_to(guild=target_guild)
+        synced = await bot.tree.sync(guild=target_guild)
+        LOG.info("Synced %d application commands to guild %s", len(synced), bot.guild_id)
     except discord.HTTPException as exc:
         LOG.warning("Command sync failed: %s", exc)
 
