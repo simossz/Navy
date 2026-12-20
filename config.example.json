@@ -1,0 +1,8 @@
+{
+  "token": "YOUR_BOT_TOKEN",
+  "guild_id": 0,
+  "radio_url": "https://example.com/lofi-stream.mp3",
+  "verify_role": "Verified",
+  "welcome_role": "",
+  "welcome_channel": "general"
+}

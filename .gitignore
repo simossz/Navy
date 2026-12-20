@@ -1,0 +1,14 @@
+config.json
+.env
+.env.*
+__pycache__/
+*.py[cod]
+*.log
+*.pem
+*.key
+*.csv
+data/
+assets/
+.venv/
+venv/
+env/
