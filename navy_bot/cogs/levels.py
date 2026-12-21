@@ -19,6 +19,7 @@ STORE = Path(__file__).resolve().parents[2] / "data" / "levels.json"
 
 XP_PER_MESSAGE = 25
 MESSAGE_COOLDOWN = 20
+REQUIRED_TAG_ROLE_ID = 1584261273439445012  # "Navy" tag role
 MAX_LEVEL = 100
 MAX_XP = 100_000
 GROWTH = 1.05
@@ -124,6 +125,8 @@ class LevelsCog(commands.Cog):
         if message.author.bot or message.guild is None:
             return
         member = message.author
+        if not any(role.id == REQUIRED_TAG_ROLE_ID for role in member.roles):
+            return
         now = time.monotonic()
         if now - self.last_message.get(member.id, 0) < MESSAGE_COOLDOWN:
             return

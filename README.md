@@ -25,7 +25,7 @@ Open to everyone:
 
 ## Level system
 
-- +25 XP per message, with a 20-second per-user cooldown.
+- +25 XP per message, with a 20-second per-user cooldown. Only members with the `Navy` tag role (`1584261273439445012`) earn XP.
 - Level thresholds: Member 1, Mist 5, Silverline 10, Starlight 15, Horizon 25, Dusk 35, Twilight 50, Midnight 75, Eclipse 100.
 - Only the current level role is kept; lower level roles are removed on level-up.
 - `/level-race` announces the race; the first to reach Level 100 wins a special announcement.
