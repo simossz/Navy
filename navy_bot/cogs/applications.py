@@ -77,11 +77,8 @@ class ContinueView(discord.ui.View):
         if interaction.user.id != self.user_id:
             await interaction.response.send_message("⚓ This form is not yours.", ephemeral=True)
             return
-        for item in self.children:
-            if isinstance(item, discord.ui.Button):
-                item.disabled = True
-        await interaction.response.edit_message(view=self)
-        await interaction.followup.send_modal(
+        # Modals can only be opened as the first response to an interaction.
+        await interaction.response.send_modal(
             ApplicationModal(self.cog, self.user_id, self.next_page)
         )
 
