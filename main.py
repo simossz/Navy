@@ -54,6 +54,7 @@ COGS = [
     "navy_bot.cogs.verify",
     "navy_bot.cogs.boost",
     "navy_bot.cogs.admin",
+    "navy_bot.cogs.applications",
     "navy_bot.cogs.levels",
     "navy_bot.cogs.polls",
     "navy_bot.cogs.giveaway",

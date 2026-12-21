@@ -8,6 +8,7 @@ A small English-language Discord bot with a navy-blue theme (`#172C53`):
 - **Giveaways** — `/giveaway` with a custom duration (`30m`, `2h`, `1d`, `1h30m`); winners drawn automatically.
 - **Polls** — `/poll` with customizable title, options, duration, and color.
 - **Levels & XP** — chat earns XP, level roles are assigned automatically, level-up cards include an XP bar, plus leaderboard and a race to max level.
+- **Staff applications** — persistent Apply button, a 14-question form split across 3 modals, and review embeds sent to staff.
 
 ## Commands
 
@@ -38,6 +39,8 @@ Open to everyone:
 | Welcome + verification channel | `1584595177165819934` |
 | `Verified` role | `1584244912503787721` |
 | Boost thanks + heart reaction channel | `1584601586582163627` |
+| Staff applications panel channel | `1584628677583577190` |
+| Staff applications review channel | `1584628785699880980` |
 
 ## Setup
 
