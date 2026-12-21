@@ -21,6 +21,19 @@ COMMAND_ROLE_IDS = {
 }
 
 
+def is_admin():
+    """Allow only server administrators."""
+
+    async def predicate(interaction: discord.Interaction) -> bool:
+        member = interaction.user
+        if not isinstance(member, discord.Member):
+            raise app_commands.CheckFailure("This command can only be used in the server.")
+        if not member.guild_permissions.administrator:
+            raise app_commands.CheckFailure("This command is for administrators only.")
+        return True
+    return app_commands.check(predicate)
+
+
 def can_use_commands():
     """Allow administrators or members holding one of COMMAND_ROLE_IDS."""
 
