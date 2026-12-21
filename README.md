@@ -1,49 +1,50 @@
 # ⚓ Navy Discord Bot
 
-A small English-language Discord bot with a navy-blue theme (`#172C53`). It has only the features Navy needs:
+A small English-language Discord bot with a navy-blue theme (`#172C53`):
 
 - **Welcome** — automatic welcome embed when a member joins.
-- **Reaction role** — a single message in the verification channel; reacting with ⚓ assigns `Verified`.
-- **Boost thanks** — automatically thanks a booster and reacts with ❤️ to their boost message.
-- **Polls** — `/poll` creates a customizable embed poll with voting buttons.
-- **Giveaways** — `/giveaway` starts a timed giveaway; winners are drawn automatically.
+- **Reaction role** — one message in the support channel; ⚓ adds `Verified`, removing the reaction removes it.
+- **Boost thanks** — thanks a booster and reacts with ❤️ to the boost message.
+- **Giveaways** — `/giveaway` with a custom duration (`30m`, `2h`, `1d`, `1h30m`); winners drawn automatically.
+- **Polls** — `/poll` with customizable title, options, duration, and color.
+- **Levels & XP** — chat earns XP, level roles are assigned automatically, level-up cards include an XP bar, plus leaderboard and a race to max level.
 
 ## Commands
 
-Only two slash commands exist:
+Restricted to one of the 9 staff role IDs configured in `navy_bot/utils.py` (administrators always allowed):
 
-- `/poll` — title, question, 2–4 options, duration (1–168 h), hex color (default `#172C53`).
-- `/giveaway` — prize, duration (1–168 h), number of winners (1–10).
+- `/giveaway` — prize, duration (`30m`, `2h`, `1d`, `1h30m`, max 7 days), winners (1–10).
+- `/poll` — title, question, 2–4 options, duration, hex color.
+- `/level-race` — starts a race: the first member to reach Level 100 wins.
 
-Everything else is automatic. The bot syncs only these commands to the configured server, so old commands from earlier versions are removed on startup.
+Open to everyone:
+
+- `/leaderboard` — top 10 by XP with level and XP bar.
+- `/level [member]` — check XP, level, progress bar, and message count.
+
+## Level system
+
+- +25 XP per message, with a 20-second per-user cooldown.
+- Level thresholds: Member 1, Mist 5, Silverline 10, Starlight 15, Horizon 25, Dusk 35, Twilight 50, Midnight 75, Eclipse 100.
+- Only the current level role is kept; lower level roles are removed on level-up.
+- `/level-race` announces the race; the first to reach Level 100 wins a special announcement.
+- XP, levels, and race state persist in `data/levels.json`.
 
 ## IDs in use
 
 | Purpose | ID |
 |---|---|
-| Welcome channel | `1584595177165819934` |
-| Verification message channel | `1584602868248485908` |
+| Welcome + verification channel | `1584595177165819934` |
 | `Verified` role | `1584244912503787721` |
 | Boost thanks + heart reaction channel | `1584601586582163627` |
 
 ## Setup
 
-1. Enable **Server Members Intent** in the Developer Portal. Message Content Intent is not needed.
-2. Invite with `bot` and `applications.commands` scopes; the bot needs to send messages, embed links, add reactions, and manage roles. Keep its role above `Verified` and any role it assigns.
-3. On your host set `DISCORD_TOKEN` and, if the bot is in more than one server, `GUILD_ID`.
-4. Install and run:
-
-```sh
-python -m pip install -r requirements.txt
-python main.py
-```
-
-The verification message is posted (or updated) automatically on startup in `1584602868248485908`.
-
-## Configuration
-
-`config.json` is optional when using environment variables. The bot reads the token from `DISCORD_TOKEN` (or `DISCORD_BOT_TOKEN`, `BOT_TOKEN`, `TOKEN`) and the server ID from `GUILD_ID` (or `DISCORD_GUILD_ID`). `config.json` is ignored by git; never publish your bot token.
+1. Enable **Server Members Intent** in the Developer Portal.
+2. Invite with `bot` and `applications.commands` scopes; the bot needs to send messages, embed links, add reactions, and manage roles. Keep its role above `Verified` and all level roles.
+3. On your host set `DISCORD_TOKEN` and, if in more than one server, `GUILD_ID`.
+4. Install and run with `python main.py`.
 
 ## Persistent data
 
-`data/polls.json` and `data/giveaways.json` keep polls, votes, and giveaways across restarts. The `data/` directory is ignored by git.
+`data/polls.json`, `data/giveaways.json`, and `data/levels.json` keep state across restarts. The `data/` directory is ignored by git.

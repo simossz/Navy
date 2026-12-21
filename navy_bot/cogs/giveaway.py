@@ -6,6 +6,7 @@ import asyncio
 import json
 import logging
 import random
+import re
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -19,6 +20,16 @@ from navy_bot.utils import NAVY, can_use_commands
 LOG = logging.getLogger("navy.giveaway")
 STORE = Path(__file__).resolve().parents[2] / "data" / "giveaways.json"
 GIVEAWAY_EMOJI = "🎉"
+
+
+def parse_duration(value: str) -> int | None:
+    """Parse durations like 30m, 2h, 1d, 1h30m into seconds."""
+    matches = re.findall(r"(\d+)\s*([mhd])", value.strip().casefold())
+    if not matches:
+        return None
+    units = {"m": 60, "h": 3600, "d": 86400}
+    total = sum(int(amount) * units[unit] for amount, unit in matches)
+    return total if 60 <= total <= 168 * 3600 else None
 
 
 class GiveawayCog(commands.Cog):
@@ -180,14 +191,14 @@ class GiveawayCog(commands.Cog):
     @can_use_commands()
     @app_commands.describe(
         prize="What participants can win",
-        duration_hours="How long the giveaway runs (1–168 hours)",
+        duration="How long it runs: 30m, 2h, 1d, 1h30m (max 7d)",
         winners="How many winners to draw (1–10)",
     )
     async def giveaway(
         self,
         interaction: discord.Interaction,
         prize: str,
-        duration_hours: app_commands.Range[int, 1, 168] = 24,
+        duration: str = "24h",
         winners: app_commands.Range[int, 1, 10] = 1,
     ) -> None:
         await interaction.response.defer(ephemeral=True)
@@ -198,7 +209,14 @@ class GiveawayCog(commands.Cog):
             await interaction.edit_original_response(content="🌊 Keep the prize under 500 characters.")
             return
 
-        ends_at = datetime.now(timezone.utc) + timedelta(hours=duration_hours)
+        seconds = parse_duration(duration)
+        if seconds is None:
+            await interaction.edit_original_response(
+                content="🌊 Use a duration like 30m, 2h, 1d, or 1h30m (1 minute to 7 days)."
+            )
+            return
+
+        ends_at = datetime.now(timezone.utc) + timedelta(seconds=seconds)
         data = {
             "prize": prize.strip(),
             "channel_id": interaction.channel.id,
@@ -221,7 +239,7 @@ class GiveawayCog(commands.Cog):
 
         self.giveaways[str(message.id)] = data
         self._save()
-        self.tasks[message.id] = asyncio.create_task(self._auto_end(message.id, duration_hours * 3600))
+        self.tasks[message.id] = asyncio.create_task(self._auto_end(message.id, seconds))
         await interaction.edit_original_response(
             content=f"🎉 Giveaway started in {interaction.channel.mention}: {message.jump_url}"
         )
