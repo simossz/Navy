@@ -15,7 +15,7 @@ Restricted to one of the 9 staff role IDs configured in `navy_bot/utils.py` (adm
 
 - `/giveaway` — prize, duration (`30m`, `2h`, `1d`, `1h30m`, max 7 days), winners (1–10).
 - `/poll` — title, question, 2–4 options, duration, hex color.
-- `/level-race` — starts a race: the first member to reach Level 100 wins.
+- `/level-race` — starts a race: the first member to reach Level 100 wins 1 month of Discord Nitro (€10) + 3 free Nitro trials. Invite: https://discord.gg/wzCQRyBJRa
 - `/clear [amount]` — administrator only; deletes 1–100 recent messages.
 
 Open to everyone:

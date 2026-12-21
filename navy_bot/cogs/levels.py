@@ -1,4 +1,4 @@
-"""XP, level roles, XP bars, leaderboard, and a race to max level."""
+"""Exponential XP, level roles with bonuses, leaderboard, and max-level race."""
 
 from __future__ import annotations
 
@@ -20,6 +20,9 @@ STORE = Path(__file__).resolve().parents[2] / "data" / "levels.json"
 XP_PER_MESSAGE = 25
 MESSAGE_COOLDOWN = 20
 MAX_LEVEL = 100
+MAX_XP = 100_000
+GROWTH = 1.05
+LEVEL_BONUS_MULTIPLIER = 100
 
 # Level threshold -> role ID (from the Navy server).
 LEVEL_ROLES = {
@@ -39,12 +42,25 @@ LEVEL_NAMES = {
 }
 
 
+def _build_thresholds() -> list[int]:
+    """Exponential curve: 0 XP at level 1, exactly MAX_XP at level 100."""
+    values = [0] * (MAX_LEVEL + 1)
+    base = MAX_XP * (GROWTH - 1) / (GROWTH ** (MAX_LEVEL - 1) - 1)
+    for level in range(2, MAX_LEVEL + 1):
+        values[level] = round(base * (GROWTH ** (level - 1) - 1) / (GROWTH - 1))
+    values[MAX_LEVEL] = MAX_XP
+    return values
+
+
+LEVEL_XP = _build_thresholds()
+
+
 def xp_for_level(level: int) -> int:
-    """Cumulative XP needed to reach `level`."""
     if level <= 1:
         return 0
-    steps = level - 1
-    return 100 * steps + 10 * steps * (steps - 1) // 2
+    if level >= MAX_LEVEL:
+        return MAX_XP
+    return LEVEL_XP[level]
 
 
 def level_from_xp(xp: int) -> int:
@@ -57,17 +73,21 @@ def level_from_xp(xp: int) -> int:
     return level
 
 
-def xp_bar(xp: int, width: int = 12) -> tuple[str, int, int, int]:
-    """Return (bar, current level, current threshold, next threshold)."""
+def level_bonus(level: int) -> int:
+    return LEVEL_BONUS_MULTIPLIER * level
+
+
+def xp_bar(xp: int, width: int = 12) -> tuple[str, int, int]:
+    """Return (bar, current level, percent toward next level)."""
     level = level_from_xp(xp)
-    current = xp_for_level(level)
     if level >= MAX_LEVEL:
-        return "█" * width, level, current, current
+        return "█" * width, level, 100
+    current = xp_for_level(level)
     nxt = xp_for_level(level + 1)
     span = max(1, nxt - current)
     filled = max(0, min(width, round((xp - current) / span * width)))
     percent = round((xp - current) / span * 100)
-    return "█" * filled + "░" * (width - filled), level, current, percent
+    return "█" * filled + "░" * (width - filled), level, percent
 
 
 class LevelsCog(commands.Cog):
@@ -110,22 +130,37 @@ class LevelsCog(commands.Cog):
         self.last_message[member.id] = now
 
         record = self._record(member.id)
-        old_level = int(record.get("level", 1))
+        starting_level = int(record.get("level", 1))
         record["xp"] = int(record.get("xp", 0)) + XP_PER_MESSAGE
         record["messages"] = int(record.get("messages", 0)) + 1
-        new_level = level_from_xp(record["xp"])
 
-        if new_level == old_level:
-            self._save()
-            return
+        awarded: set[int] = set()
+        bonuses = 0
+        while True:
+            current_level = level_from_xp(record["xp"])
+            if current_level <= starting_level or current_level in awarded:
+                break
+            awarded.add(current_level)
+            bonus = level_bonus(current_level)
+            record["xp"] += bonus
+            bonuses += bonus
 
-        record["level"] = new_level
+        final_level = level_from_xp(record["xp"])
+        record["level"] = final_level
         self._save()
-        await self._on_level_up(member, message.channel, record, old_level, new_level)
+
+        if final_level > starting_level:
+            await self._on_level_up(
+                member, message.channel, record, starting_level, final_level, bonuses
+            )
 
     async def _assign_level_role(self, member: discord.Member, level: int) -> None:
         role_ids = set(LEVEL_ROLES.values())
-        to_remove = [role for role in member.roles if role.id in role_ids and role.id != LEVEL_ROLES.get(level)]
+        # Remove the previous level role (and any older ones); level 1 has none.
+        to_remove = [
+            role for role in member.roles
+            if role.id in role_ids and role.id != LEVEL_ROLES.get(level)
+        ]
         target = member.guild.get_role(LEVEL_ROLES.get(level, 0))
         try:
             if to_remove:
@@ -144,25 +179,27 @@ class LevelsCog(commands.Cog):
         record: dict,
         old_level: int,
         new_level: int,
+        bonuses: int,
     ) -> None:
         await self._assign_level_role(member, new_level)
 
-        bar, _, _, percent = xp_bar(int(record["xp"]))
+        bar, _, percent = xp_bar(int(record["xp"]))
         role_mention = f"<@&{LEVEL_ROLES[new_level]}>" if new_level in LEVEL_ROLES else "—"
         embed = Embed(
             title="⚓ Level Up!",
             description=(
                 f"{member.mention} reached **Level {new_level}** — "
-                f"{LEVEL_NAMES.get(new_level, 'Member')}!\n"
-                f"{role_mention}"
+                f"{LEVEL_NAMES.get(new_level, 'Member')}!\n{role_mention}"
             ),
             color=NAVY,
         )
-        embed.add_field(name="XP", value=f"`{bar}` {percent}% to next level", inline=False)
-        embed.add_field(name="Total XP", value=str(record["xp"]), inline=True)
-        embed.add_field(name="Level", value=str(new_level), inline=True)
+        embed.add_field(name="XP bar", value=f"`{bar}` {percent}%", inline=False)
+        if bonuses:
+            embed.add_field(name="Level bonus", value=f"+{bonuses:,} XP", inline=True)
+        embed.add_field(name="Total XP", value=f"{int(record['xp']):,}", inline=True)
+        embed.add_field(name="Messages", value=str(record.get("messages", 0)), inline=True)
         embed.set_thumbnail(url=member.display_avatar.url)
-        embed.set_footer(text="Navy • Keep chatting to earn more XP")
+        embed.set_footer(text="Navy • Every level comes with a bonus")
 
         try:
             await channel.send(
@@ -195,7 +232,7 @@ class LevelsCog(commands.Cog):
             ),
             color=NAVY,
         )
-        embed.add_field(name="Total XP", value=str(self._record(member.id)["xp"]), inline=True)
+        embed.add_field(name="Total XP", value=f"{int(self._record(member.id)['xp']):,}", inline=True)
         embed.set_footer(text="Navy • Congratulations!")
         target = self.bot.get_channel(race.get("channel_id", 0)) or channel
         try:
@@ -214,16 +251,16 @@ class LevelsCog(commands.Cog):
         )[:10]
         embed = Embed(title="⚓ Navy Leaderboard", color=NAVY)
         if not users:
-            embed.description = "No XP has been earned yet. Start chatting!"
+            embed.description = "No XP yet. Start chatting!"
         for rank, (user_id, record) in enumerate(users, 1):
             xp = int(record.get("xp", 0))
-            bar, level, _, percent = xp_bar(xp)
+            bar, level, percent = xp_bar(xp)
             embed.add_field(
                 name=f"{rank}. <@{user_id}> — Level {level}",
                 value=f"`{bar}` {xp:,} XP ({percent}%)",
                 inline=False,
             )
-        embed.set_footer(text="Navy • Earn XP by chatting")
+        embed.set_footer(text=f"Navy • Max level {MAX_LEVEL} = {MAX_XP:,} XP")
         return embed
 
     @app_commands.command(name="leaderboard", description="Show the Navy XP leaderboard")
@@ -236,14 +273,18 @@ class LevelsCog(commands.Cog):
         target = member or interaction.user
         record = self._record(target.id)
         xp = int(record.get("xp", 0))
-        bar, current_level, _, percent = xp_bar(xp)
+        bar, current_level, percent = xp_bar(xp)
         embed = Embed(title=f"⚓ Level • {target}", color=NAVY)
         embed.set_thumbnail(url=target.display_avatar.url)
-        embed.add_field(name="Level", value=f"{current_level} ({LEVEL_NAMES.get(current_level, 'Member')})", inline=True)
-        embed.add_field(name="XP", value=f"{xp:,}", inline=True)
+        embed.add_field(
+            name="Level",
+            value=f"{current_level} ({LEVEL_NAMES.get(current_level, 'Member')})",
+            inline=True,
+        )
+        embed.add_field(name="XP", value=f"{xp:,} / {MAX_XP:,}", inline=True)
         embed.add_field(name="Progress", value=f"`{bar}` {percent}%", inline=False)
         embed.add_field(name="Messages", value=str(record.get("messages", 0)), inline=True)
-        embed.set_footer(text="Navy • Chat to earn more XP")
+        embed.set_footer(text="Navy • Every level comes with a bonus")
         await interaction.response.send_message(embed=embed)
 
     @app_commands.command(name="level-race", description="Start a race: first to max level wins")
@@ -260,8 +301,22 @@ class LevelsCog(commands.Cog):
             description=f"The first member to reach **Level {MAX_LEVEL}** wins! Good luck.",
             color=NAVY,
         )
-        embed.add_field(name="Max level", value=f"{MAX_LEVEL} — <@&{LEVEL_ROLES[MAX_LEVEL]}>", inline=False)
-        embed.set_footer(text="Navy • Earn XP by chatting")
+        embed.add_field(
+            name="Prize",
+            value="1 month of Discord Nitro (€10) + 3 free Nitro trials",
+            inline=False,
+        )
+        embed.add_field(
+            name="How to join",
+            value="[Join Navy](https://discord.gg/wzCQRyBJRa) and chat to earn XP.",
+            inline=False,
+        )
+        embed.add_field(
+            name="Max level",
+            value=f"{MAX_LEVEL} — <@&{LEVEL_ROLES[MAX_LEVEL]}>",
+            inline=False,
+        )
+        embed.set_footer(text="Navy • First to Level 100 wins")
         await interaction.response.send_message(
             f"🏁 Race announced in {interaction.channel.mention}.", ephemeral=True
         )
