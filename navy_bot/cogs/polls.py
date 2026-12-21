@@ -14,7 +14,7 @@ import discord.app_commands as app_commands
 from discord import Embed
 from discord.ext import commands
 
-from navy_bot.utils import NAVY
+from navy_bot.utils import NAVY, can_use_commands
 
 LOG = logging.getLogger("navy.polls")
 STORE = Path(__file__).resolve().parents[2] / "data" / "polls.json"
@@ -308,6 +308,7 @@ class PollsCog(commands.Cog):
             task.cancel()
 
     @app_commands.command(name="poll", description="Create a customizable Navy poll embed")
+    @can_use_commands()
     @app_commands.describe(
         title="Title shown at the top of the poll embed",
         question="The question or description for your poll",

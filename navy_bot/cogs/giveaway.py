@@ -14,7 +14,7 @@ import discord.app_commands as app_commands
 from discord import Embed
 from discord.ext import commands
 
-from navy_bot.utils import NAVY
+from navy_bot.utils import NAVY, can_use_commands
 
 LOG = logging.getLogger("navy.giveaway")
 STORE = Path(__file__).resolve().parents[2] / "data" / "giveaways.json"
@@ -177,6 +177,7 @@ class GiveawayCog(commands.Cog):
             task.cancel()
 
     @app_commands.command(name="giveaway", description="Start a giveaway in this channel")
+    @can_use_commands()
     @app_commands.describe(
         prize="What participants can win",
         duration_hours="How long the giveaway runs (1–168 hours)",
