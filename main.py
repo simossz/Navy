@@ -50,26 +50,20 @@ logging.basicConfig(
 LOG = logging.getLogger("navy")
 
 COGS = [
-    "navy_bot.cogs.roles",
-    "navy_bot.cogs.moderation",
-    "navy_bot.cogs.polls",
-    "navy_bot.cogs.announcements",
     "navy_bot.cogs.welcome",
-    "navy_bot.cogs.radio",
-    "navy_bot.cogs.utility",
-    "navy_bot.cogs.panels",
+    "navy_bot.cogs.polls",
 ]
 
 intents = discord.Intents.default()
 intents.guilds = True
 intents.members = True
-intents.message_content = True
+intents.message_content = False
 
 bot = commands.Bot(
     command_prefix="!",
     help_command=None,
     intents=intents,
-    description="Navy community bot: moderation, polls, self-roles, verification, and radio.",
+    description="Navy community bot: automatic welcomes and customizable polls.",
 )
 bot.cfg = CONFIG
 bot.guild_id = GUILD_ID
@@ -92,7 +86,7 @@ async def on_ready() -> None:
             return
 
     await bot.change_presence(
-        activity=discord.Activity(type=discord.ActivityType.watching, name="/help · Navy")
+        activity=discord.Activity(type=discord.ActivityType.watching, name="/poll · Navy")
     )
     try:
         target_guild = discord.Object(id=bot.guild_id)

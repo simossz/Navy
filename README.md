@@ -1,74 +1,46 @@
 # ⚓ Navy Discord Bot
 
-A community bot for the existing Navy server. The bot is themed in navy blue (`#172C53`) and **does not include a ticket system**.
+A small English-language Discord bot with a navy-blue theme (`#172C53`). It has two features only:
 
-## Features
+1. An automatic welcome embed whenever a member joins Navy.
+2. One customizable `/poll` command with voting buttons and automatic results.
 
-| Feature | What it does |
-|---|---|
-| ⚓ Verification | Persistent Verify button assigns the configured `Verified` role |
-| 📜 Rules | Navy-blue rules embed in the rules channel |
-| 🎭 Self-roles | Persistent menus for colors, notifications, interests, and regions |
-| 🛡️ Moderation | Ban, unban, kick, timeout, clear, slowmode, warnings, and automatic mod logs |
-| 📊 Polls | Interactive polls with persistent voting buttons and results |
-| 📢 Announcements | Navy embeds with optional notification-role ping |
-| 👋 Welcome | Welcome and farewell messages; optional welcome role |
-| 🎵 Radio | Optional audio stream in the Navy Radio voice channel |
-| ℹ️ Utility | Ping, server info, rules link, invite, and command guide |
+## Welcome message
 
-## Commands
+New members are welcomed automatically in the channel with ID `1584595177165819934`. The embed links to:
 
-- `/navy init` — post or refresh verification, rules, roles, and invite panels
-- `/roles-panel` — repost the self-role panel
-- `/poll` · `/end-poll` (staff)
-- `/announcement` (staff)
-- `/ban` · `/unban` · `/kick` · `/timeout` · `/untimeout` · `/clear` · `/slowmode` · `/warn` · `/warnings` (staff)
-- `/radio-play [url]` · `/radio-stop` · `/radio-status` · `/voice-channels`
-- `/ping` · `/server-info` · `/rules` · `/invite` · `/help`
+- [Server rules](https://discord.com/channels/1584242140387483739/1584255901584597042)
+- [Choose your roles](https://discord.com/channels/1584242140387483739/1584255972300562482)
+- [Latest updates](https://discord.com/channels/1584242140387483739/1584255979602845927)
+- [Support](https://discord.com/channels/1584242140387483739/1584595177165819934)
+
+## Poll command
+
+Use `/poll` in a text channel to create an embed poll. Customize its title, question, 2–4 options, duration (1–168 hours), and accent color (hex, default `#172C53`). Members vote with buttons; they can change their vote while the poll is open. Results update in the embed and voting closes automatically when the duration expires.
+
+By default, the poll is posted in the channel where `/poll` was used. To post every poll in one dedicated channel, set `poll_channel_id` in `config.json`.
 
 ## Setup
 
-1. Create a Discord application at <https://discord.com/developers/applications>.
-2. Enable **Server Members Intent** and **Message Content Intent** in the Developer Portal.
-3. Invite the bot with the `bot` and `applications.commands` scopes. It needs permissions to send embeds, manage roles, moderate members, and manage messages. Keep its role **above** the `Verified` role and any self-assignable roles.
-4. Set the bot token as the `DISCORD_TOKEN` environment variable in your host (or use `config.json` for local runs). If the bot is only in one server, its server ID is detected automatically. For multiple servers, also set `GUILD_ID`.
-5. Create a server role named `Verified` (or set another name as `verify_role` in config). Configure the verified role and `@everyone` channel permissions in Discord so unverified members only see the verification/rules channels.
-6. Install and start:
+1. Create a Discord application and bot at <https://discord.com/developers/applications>.
+2. Enable **Server Members Intent** in the Developer Portal. Message Content Intent is not needed.
+3. Invite the bot with the `bot` and `applications.commands` scopes. It needs permission to view/send messages, embed links, and manage its poll messages. Make sure the bot is in the Navy server.
+4. On FadeHost or another host, set `DISCORD_TOKEN` as an environment variable. If the bot is in only one server, its server ID is detected automatically. For multiple servers, also set `GUILD_ID`.
+5. Install and start:
 
-```powershell
+```sh
 python -m pip install -r requirements.txt
 python main.py
 ```
 
-7. Run `/navy init` in the server. It posts or updates:
-   - verification and rules embeds in **📜・rules**
-   - self-role embed in **🎭・roles**
-   - permanent invite embed in **🔗・invite**
-
-The panel command does not create, manage, or post anything for tickets.
+The bot syncs only `/poll` to the configured server. Existing Navy commands from older versions are removed by this guild-scoped sync.
 
 ## Configuration
 
-```json
-{
-  "token": "YOUR_BOT_TOKEN",
-  "guild_id": 0,
-  "radio_url": "DIRECT_AUDIO_STREAM_URL_OR_EMPTY",
-  "verify_role": "Verified",
-  "welcome_role": "",
-  "welcome_channel": "general"
-}
-```
+`config.json` is optional when using environment variables. For local development, copy `config.example.json` to `config.json`, then set the bot token and server ID. To use a dedicated poll channel, set its numeric ID as `poll_channel_id`.
 
-For local runs, replace `guild_id: 0` with your Discord server ID and add your token. On hosting providers, set `DISCORD_TOKEN` and optionally `GUILD_ID` as environment variables instead. If `GUILD_ID` is omitted, the bot auto-detects it only when it belongs to exactly one server. `config.json` is ignored by git. Never share your bot token.
+The bot supports `DISCORD_TOKEN` (preferred), `DISCORD_BOT_TOKEN`, `BOT_TOKEN`, or `TOKEN` for the token, and `GUILD_ID` or `DISCORD_GUILD_ID` for the server ID. `config.json` is ignored by git; never publish your bot token.
 
-## Radio
+## Persistent poll data
 
-`/radio-play` needs `discord.py[voice]`, FFmpeg installed on the host, and a direct audio stream URL (not a regular YouTube page URL). Radio is optional.
-
-## Persistent data
-
-- `data/warnings.json` — moderation warnings
-- `data/polls.json` — poll votes and end times
-
-These local data files are excluded from git.
+Polls and votes are stored in `data/polls.json`; active poll buttons are restored after a restart. The `data/` directory is ignored by git.
