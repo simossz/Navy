@@ -45,7 +45,6 @@ PANEL_EMBED = Embed(
     ),
     color=NAVY,
 )
-PANEL_EMBED.set_footer(text="Navy • Staff applications")
 
 
 class ApplyView(discord.ui.View):
@@ -191,6 +190,7 @@ class ApplicationsCog(commands.Cog):
                     and message.embeds
                     and message.embeds[0].title == PANEL_TITLE
                 ):
+                    await message.edit(embed=PANEL_EMBED, view=ApplyView())
                     self.panel_id = message.id
                     self.data["panel_id"] = message.id
                     self._save()
