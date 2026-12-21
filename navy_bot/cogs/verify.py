@@ -13,7 +13,8 @@ from navy_bot.utils import NAVY
 LOG = logging.getLogger("navy.verify")
 
 VERIFY_ROLE_ID = 1584244912503787721
-VERIFY_CHANNEL_ID = 1584602868248485908
+VERIFY_CHANNEL_ID = 1584595177165819934
+LEGACY_VERIFY_CHANNEL_IDS = (1584602868248485908, 1584256028659421346)
 VERIFY_EMOJI = "⚓"
 VERIFY_MESSAGE = "React with ⚓ to get verified and unlock the rest of Navy."
 
@@ -31,7 +32,29 @@ class VerifyCog(commands.Cog):
         self._posted = True
         await self._post_message()
 
+    async def _cleanup_legacy(self) -> None:
+        for channel_id in LEGACY_VERIFY_CHANNEL_IDS:
+            channel = self.bot.get_channel(channel_id)
+            if channel is None:
+                try:
+                    channel = await self.bot.fetch_channel(channel_id)
+                except (discord.NotFound, discord.Forbidden, discord.HTTPException):
+                    continue
+            if not isinstance(channel, discord.TextChannel):
+                continue
+            try:
+                async for message in channel.history(limit=30):
+                    if (
+                        message.author == self.bot.user
+                        and message.embeds
+                        and message.embeds[0].title == "⚓ Get Verified"
+                    ):
+                        await message.delete()
+            except discord.HTTPException as exc:
+                LOG.warning("Could not clean old verification message in %s: %s", channel_id, exc)
+
     async def _post_message(self) -> None:
+        await self._cleanup_legacy()
         channel = self.bot.get_channel(VERIFY_CHANNEL_ID)
         if channel is None:
             try:
