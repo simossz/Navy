@@ -5,10 +5,7 @@ from __future__ import annotations
 import logging
 
 import discord
-from discord import Embed
 from discord.ext import commands
-
-from navy_bot.utils import NAVY
 
 LOG = logging.getLogger("navy.boost")
 BOOST_CHANNEL_ID = 1584601586582163627
@@ -66,15 +63,9 @@ class BoostCog(commands.Cog):
 
         await self._react_to_boost_message(channel, after)
 
-        embed = Embed(
-            title="Thank you for the boost",
-            description=f"Thank you for the boost, {after.mention}! 💙",
-            color=NAVY,
-        )
-        embed.set_footer(text="Navy • We appreciate the support")
         try:
             await channel.send(
-                embed=embed,
+                f"⚓ Thank you for the boost, {after.mention}! 💙",
                 allowed_mentions=discord.AllowedMentions(users=[after], roles=False, everyone=False),
             )
         except discord.HTTPException as exc:
