@@ -1,4 +1,4 @@
-"""Staff applications: persistent Apply button, multi-page form, review embeds."""
+"""Staff applications: one full question at a time, privately, then a review embed."""
 
 from __future__ import annotations
 
@@ -17,7 +17,6 @@ CHANNEL_ID = 1584628677583577190
 REVIEW_CHANNEL_ID = 1584628785699880980
 STORE = Path(__file__).resolve().parents[2] / "data" / "applications.json"
 PANEL_TITLE = "⚓ Staff Applications"
-PAGE_SIZE = 5
 
 QUESTIONS = [
     "Do you like the navy color? (Yes, I love it / It's fine / Not really — and why?)",
@@ -35,13 +34,12 @@ QUESTIONS = [
     "What is one thing you would improve about Navy?",
     "Do you agree to keep staff conversations and logs confidential?",
 ]
-TOTAL_PAGES = (len(QUESTIONS) + PAGE_SIZE - 1) // PAGE_SIZE
 
 PANEL_EMBED = Embed(
     title=PANEL_TITLE,
     description=(
-        "Want to help run Navy? Tap **Apply for Staff** below to fill in the application.\n\n"
-        "Answer honestly and in English. The team will review your answers and reply here."
+        "Want to help run Navy? Tap **Apply for Staff** below to start the application.\n\n"
+        "You'll get one question at a time, privately. Answer honestly and in English."
     ),
     color=NAVY,
 )
@@ -65,59 +63,46 @@ class ApplyView(discord.ui.View):
         await cog.start(interaction)
 
 
-class ContinueView(discord.ui.View):
-    def __init__(self, cog: "ApplicationsCog", user_id: int, next_page: int) -> None:
+class QuestionView(discord.ui.View):
+    def __init__(self, cog: "ApplicationsCog", user_id: int, index: int) -> None:
         super().__init__(timeout=900)
         self.cog = cog
         self.user_id = user_id
-        self.next_page = next_page
+        self.index = index
 
-    @discord.ui.button(label="Continue", emoji="➡️", style=discord.ButtonStyle.primary)
-    async def continue_cb(self, interaction: discord.Interaction, button: discord.ui.Button) -> None:
+    @discord.ui.button(label="Answer", emoji="✏️", style=discord.ButtonStyle.primary)
+    async def answer(self, interaction: discord.Interaction, button: discord.ui.Button) -> None:
         if interaction.user.id != self.user_id:
             await interaction.response.send_message("⚓ This form is not yours.", ephemeral=True)
             return
-        # Modals can only be opened as the first response to an interaction.
-        await interaction.response.send_modal(
-            ApplicationModal(self.cog, self.user_id, self.next_page)
-        )
+        # A modal must be the first response to the interaction.
+        await interaction.response.send_modal(AnswerModal(self.cog, self.user_id, self.index))
 
     async def on_timeout(self) -> None:
         self.cog.pending.pop(self.user_id, None)
 
 
-class ApplicationModal(discord.ui.Modal, title="Navy Staff Application"):
-    def __init__(self, cog: "ApplicationsCog", user_id: int, page: int) -> None:
-        super().__init__(title=f"⚓ Application • Part {page + 1}/{TOTAL_PAGES}")
+class AnswerModal(discord.ui.Modal, title="⚓ Your Answer"):
+    def __init__(self, cog: "ApplicationsCog", user_id: int, index: int) -> None:
+        super().__init__()
         self.cog = cog
         self.user_id = user_id
-        self.page = page
-        start = page * PAGE_SIZE
-        for offset, question in enumerate(QUESTIONS[start:start + PAGE_SIZE]):
-            index = start + offset
-            self.add_item(
-                discord.ui.TextInput(
-                    label=f"Question {index + 1}",
-                    placeholder=question[:100],
-                    custom_id=f"navy:apply:q:{index}",
-                    max_length=1000,
-                    required=True,
-                )
-            )
+        self.index = index
+        self.answer = discord.ui.TextInput(
+            label="Your answer",
+            placeholder="Type your answer here…",
+            max_length=1000,
+            required=True,
+        )
+        self.add_item(self.answer)
 
     async def on_submit(self, interaction: discord.Interaction) -> None:
         answers = self.cog.pending.setdefault(self.user_id, {})
-        for child in self.children:
-            if isinstance(child, discord.ui.TextInput):
-                index = int(child.custom_id.rsplit(":", 1)[1])
-                answers[index] = str(child.value).strip()
-
-        if self.page + 1 < TOTAL_PAGES:
-            await interaction.response.send_message(
-                f"💙 Part {self.page + 1} of {TOTAL_PAGES} saved. Continue when ready.",
-                view=ContinueView(self.cog, self.user_id, self.page + 1),
-                ephemeral=True,
-            )
+        answers[self.index] = str(self.answer.value).strip()
+        next_index = self.index + 1
+        if next_index < len(QUESTIONS):
+            await interaction.response.defer(ephemeral=True)
+            await self.cog.ask(interaction, self.user_id, next_index, followup=True)
         else:
             await self.cog.submit(interaction, self.user_id, answers)
 
@@ -199,6 +184,14 @@ class ApplicationsCog(commands.Cog):
         except discord.HTTPException as exc:
             LOG.warning("Could not post applications panel: %s", exc)
 
+    async def ask(self, interaction: discord.Interaction, user_id: int, index: int, *, followup: bool = False) -> None:
+        content = f"**Question {index + 1} of {len(QUESTIONS)}**\n\n{QUESTIONS[index]}"
+        view = QuestionView(self, user_id, index)
+        if followup:
+            await interaction.followup.send(content=content, view=view, ephemeral=True)
+        else:
+            await interaction.response.send_message(content=content, view=view, ephemeral=True)
+
     async def start(self, interaction: discord.Interaction) -> None:
         user_id = interaction.user.id
         existing = self.data["applications"].get(str(user_id))
@@ -209,11 +202,11 @@ class ApplicationsCog(commands.Cog):
             return
         if user_id in self.pending:
             await interaction.response.send_message(
-                "💙 You have a form in progress — check your DMs to continue.", ephemeral=True
+                "💙 You have a form in progress — answer the last question to continue.", ephemeral=True
             )
             return
         self.pending[user_id] = {}
-        await interaction.response.send_modal(ApplicationModal(self, user_id, 0))
+        await self.ask(interaction, user_id, 0)
 
     async def submit(
         self, interaction: discord.Interaction, user_id: int, answers: dict[int, str]
@@ -232,9 +225,11 @@ class ApplicationsCog(commands.Cog):
             color=NAVY,
         )
         for index, question in enumerate(QUESTIONS):
-            value = answers.get(index, "—")
-            embed.add_field(name=f"{index + 1}. {question[:200]}", value=value[:1024] or "—", inline=False)
-        embed.set_footer(text="Navy • Staff applications")
+            embed.add_field(
+                name=f"{index + 1}. {question[:200]}",
+                value=answers.get(index, "—")[:1024] or "—",
+                inline=False,
+            )
 
         channel = await self._channel(REVIEW_CHANNEL_ID)
         target = channel or interaction.channel
@@ -243,14 +238,11 @@ class ApplicationsCog(commands.Cog):
         except discord.HTTPException as exc:
             LOG.warning("Could not post application: %s", exc)
             await interaction.response.send_message(
-                "🌗 I couldn't submit your application. Please contact staff.", ephemeral=True
+                "🌊 I couldn't submit your application. Please contact staff.", ephemeral=True
             )
             return
 
-        self.data["applications"][str(user_id)] = {
-            "status": "pending",
-            "message_id": message.id,
-        }
+        self.data["applications"][str(user_id)] = {"status": "pending", "message_id": message.id}
         self._save()
         await interaction.response.send_message(
             f"💙 Application submitted: {message.jump_url}", ephemeral=True
