@@ -20,6 +20,7 @@ STORE = Path(__file__).resolve().parents[2] / "data" / "levels.json"
 XP_PER_MESSAGE = 25
 MESSAGE_COOLDOWN = 20
 REQUIRED_TAG_ROLE_ID = 1584261273439445012  # "Navy" tag role
+LEVEL_CHANNEL_ID = 1584595939790688288
 MAX_LEVEL = 100
 MAX_XP = 100_000
 GROWTH = 1.05
@@ -120,6 +121,16 @@ class LevelsCog(commands.Cog):
     def _record(self, user_id: int) -> dict:
         return self.data["users"].setdefault(str(user_id), {"xp": 0, "level": 1, "messages": 0})
 
+    async def _level_channel(self, fallback: discord.abc.Messageable) -> discord.abc.Messageable:
+        channel = self.bot.get_channel(LEVEL_CHANNEL_ID)
+        if channel is None:
+            try:
+                channel = await self.bot.fetch_channel(LEVEL_CHANNEL_ID)
+            except (discord.NotFound, discord.Forbidden, discord.HTTPException) as exc:
+                LOG.warning("Could not access the level channel: %s", exc)
+                return fallback
+        return channel
+
     @commands.Cog.listener()
     async def on_message(self, message: discord.Message) -> None:
         if message.author.bot or message.guild is None:
@@ -204,8 +215,9 @@ class LevelsCog(commands.Cog):
         embed.set_thumbnail(url=member.display_avatar.url)
         embed.set_footer(text="Navy • Every level comes with a bonus")
 
+        target = await self._level_channel(channel)
         try:
-            await channel.send(
+            await target.send(
                 embed=embed,
                 allowed_mentions=discord.AllowedMentions(users=[member], roles=False),
             )
@@ -237,7 +249,7 @@ class LevelsCog(commands.Cog):
         )
         embed.add_field(name="Total XP", value=f"{int(self._record(member.id)['xp']):,}", inline=True)
         embed.set_footer(text="Navy • Congratulations!")
-        target = self.bot.get_channel(race.get("channel_id", 0)) or channel
+        target = await self._level_channel(channel)
         try:
             await target.send(
                 embed=embed,
@@ -323,8 +335,9 @@ class LevelsCog(commands.Cog):
         await interaction.response.send_message(
             f"🏁 Race announced in {interaction.channel.mention}.", ephemeral=True
         )
+        target = await self._level_channel(interaction.channel)
         try:
-            await interaction.channel.send(
+            await target.send(
                 embed=embed,
                 allowed_mentions=discord.AllowedMentions(roles=False),
             )
