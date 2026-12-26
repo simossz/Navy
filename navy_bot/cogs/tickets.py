@@ -298,12 +298,18 @@ class TicketsCog(commands.Cog):
             description=f"Autore: {user.mention}\n\n**{oggetto}**\n\n{dettagli}",
             color=_color(),
         )
-        embed.set_footer(text="Navy • Assistenza")
         controls = TicketControlsView()
         controls.children[1].label = str(settings.get("tickets.close_label", "Chiudi ticket"))
+        support_ids = sorted(_support_ids())
+        ping = " ".join(f"<@&{rid}>" for rid in support_ids)
         await channel.send(
-            content=user.mention, embed=embed, view=controls,
-            allowed_mentions=discord.AllowedMentions(users=[user]),
+            content=" ".join(part for part in (user.mention, ping) if part),
+            embed=embed,
+            view=controls,
+            allowed_mentions=discord.AllowedMentions(
+                users=[user],
+                roles=[discord.Object(id=rid) for rid in support_ids],
+            ),
         )
         await interaction.response.send_message(f"💙 Ticket creato: {channel.mention}", ephemeral=True)
 
