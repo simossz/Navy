@@ -50,7 +50,7 @@ DEFAULT_SETTINGS: dict[str, Any] = {
         "channel_name": "🎫・tickets",
         "category_name": "Tickets",
         "log_channel_name": "🎫・ticket-logs",
-        "panel_title": "⚓ Assistenza Navy",
+        "panel_title": "Apri Un Ticket",
         "panel_message": "Hai bisogno di aiuto? Apri un ticket con il pulsante qui sotto: lo staff ti risponderà appena possibile.",
         "button_label": "Apri ticket",
         "close_label": "Chiudi ticket",
