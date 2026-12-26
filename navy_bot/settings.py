@@ -46,6 +46,22 @@ DEFAULT_SETTINGS: dict[str, Any] = {
         "max_xp": 100000,
         "growth": 1.05,
     },
+    "tickets": {
+        "channel_name": "🎫・tickets",
+        "category_name": "Tickets",
+        "log_channel_name": "🎫・ticket-logs",
+        "panel_title": "⚓ Assistenza Navy",
+        "panel_message": "Hai bisogno di aiuto? Apri un ticket con il pulsante qui sotto: lo staff ti risponderà appena possibile.",
+        "button_label": "Apri ticket",
+        "close_label": "Chiudi ticket",
+        "color": "#172C53",
+        "support_role_ids": [
+            1584243538630279309, 1584243798228209754, 1584243915962322984,
+            1584243978268581909, 1584244209127399465, 1584244262332268615,
+            1584244307047612537, 1584244356083093645, 1584244398701412514,
+            1584244429798113371,
+        ],
+    },
     "applications": {
         "questions": [
             "Ti piace il colore navy? (Sì, lo adoro / Va bene / Non proprio — e perché?)",
@@ -83,6 +99,7 @@ DEFAULT_SETTINGS: dict[str, Any] = {
         "pulisci": {"enabled": True, "admin_only": True, "role_ids": []},
         "classifica": {"enabled": True, "admin_only": False, "role_ids": []},
         "livello": {"enabled": True, "admin_only": False, "role_ids": []},
+        "ticket": {"enabled": True, "admin_only": False, "role_ids": []},
     },
 }
 

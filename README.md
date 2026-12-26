@@ -8,6 +8,7 @@ Bot in **Python** (`discord.py`) per la community Navy. Tutto in italiano, tema 
 - **Verifica** con reaction role: ⚓ assegna `Verificato`, togliendo la reazione il ruolo viene rimosso.
 - **Boost**: ringraziamento automatico e reazione ❤️ al messaggio di boost.
 - **XP e livelli**: curva esponenziale fino a 100.000 XP (Livello 100), bonus a ogni livello, barra XP, classifica e gara al livello massimo.
+- **Ticket**: pannello con pulsante, canale privato, presa in carico, chiusura e trascrizione su `ticket-logs`.
 - **Sondaggi**, **giveaway**, **candidature staff** e **pulizia messaggi**.
 
 ## Comandi slash
@@ -17,6 +18,7 @@ Bot in **Python** (`discord.py`) per la community Navy. Tutto in italiano, tema 
 | `/sondaggio` | Ruoli staff configurati |
 | `/giveaway` | Ruoli staff configurati |
 | `/gara-livelli` | Ruoli staff configurati |
+| `/ticket` | Tutti (apre un ticket) |
 | `/pulisci [quantita]` | Solo amministratori |
 | `/classifica` | Tutti |
 | `/livello [membro]` | Tutti |
@@ -33,7 +35,7 @@ Apre `http://127.0.0.1:8765` nel browser. Da qui puoi:
 - attivare/disattivare ogni comando e scegliere i ruoli autorizzati;
 - modificare testi di benvenuto, verifica e boost, emoji e immagine;
 - regolare XP, cooldown, bonus e ID di canali/ruoli;
-- modificare le domande delle candidature;
+- modificare le domande delle candidature e configurare i ticket (canali, ruoli di supporto, testi);
 - vedere lo stato del bot e i dati salvati.
 
 Le modifiche vengono salvate in `settings.json` e applicate dal bot in esecuzione entro 3 secondi, senza riavvio.

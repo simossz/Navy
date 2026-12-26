@@ -45,6 +45,7 @@ def status_payload() -> dict:
     polls = _json_file("polls.json")
     giveaways = _json_file("giveaways.json")
     applications = _json_file("applications.json")
+    tickets = _json_file("tickets.json")
     return {
         "settings_version": settings.version(),
         "settings_file": str(settings.SETTINGS_PATH),
@@ -55,6 +56,7 @@ def status_payload() -> dict:
         "active_polls": sum(1 for p in polls.values() if isinstance(p, dict) and not p.get("ended")),
         "active_giveaways": sum(1 for g in giveaways.values() if isinstance(g, dict) and not g.get("ended")),
         "applications": len(applications.get("applications", {})),
+        "active_tickets": len(tickets.get("open_tickets", [])),
     }
 
 

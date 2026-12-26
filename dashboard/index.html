@@ -170,6 +170,25 @@
       </div>
     </section>
 
+    <section id="tickets">
+      <div class="card">
+        <h2>Sistema ticket</h2>
+        <div class="grid">
+          <div class="field"><label>Canale pannello</label><input type="text" data-path="tickets.channel_name"></div>
+          <div class="field"><label>Categoria ticket</label><input type="text" data-path="tickets.category_name"></div>
+          <div class="field"><label>Canale trascrizioni</label><input type="text" data-path="tickets.log_channel_name"></div>
+          <div class="field"><label>Colore embed (hex)</label><input type="text" data-path="tickets.color"></div>
+        </div>
+        <div class="field"><label>Titolo pannello</label><input type="text" data-path="tickets.panel_title"></div>
+        <div class="field"><label>Testo pannello</label><textarea data-path="tickets.panel_message"></textarea></div>
+        <div class="grid">
+          <div class="field"><label>Testo pulsante apertura</label><input type="text" data-path="tickets.button_label"></div>
+          <div class="field"><label>Testo pulsante chiusura</label><input type="text" data-path="tickets.close_label"></div>
+        </div>
+        <div class="field"><label>Ruoli di supporto (possono vedere e gestire i ticket)</label><select multiple id="ticket-support-roles"></select></div>
+      </div>
+    </section>
+
     <div class="actions">
       <button class="btn" onclick="saveSettings()">Salva modifiche</button>
     </div>
@@ -178,8 +197,8 @@
 <div class="toast" id="toast"></div>
 
 <script>
-const SECTIONS = ["overview","commands","welcome","verify","boost","levels","channels","applications"];
-const TITLES = {overview:"Panoramica",commands:"Comandi",welcome:"Benvenuto",verify:"Verifica",boost:"Boost",levels:"Livelli",channels:"Canali e Ruoli",applications:"Candidature"};
+const SECTIONS = ["overview","commands","welcome","verify","boost","levels","channels","applications","tickets"];
+const TITLES = {overview:"Panoramica",commands:"Comandi",welcome:"Benvenuto",verify:"Verifica",boost:"Boost",levels:"Livelli",channels:"Canali e Ruoli",applications:"Candidature",tickets:"Ticket"};
 let settings = {}, roles = [];
 
 function getPath(obj, path) {
@@ -217,6 +236,10 @@ function fillFields() {
     else if (val !== undefined && val !== null) el.value = String(val);
   });
   document.getElementById("app-questions").value = (settings.applications?.questions || []).join("\n");
+  const support = (settings.tickets?.support_role_ids || []).map(String);
+  document.getElementById("ticket-support-roles").innerHTML = roles.map(r =>
+    `<option value="${r.id}" ${support.includes(String(r.id)) ? "selected" : ""}>${r.name} · ${r.color}</option>`
+  ).join("");
 }
 function renderCommands() {
   const box = document.getElementById("commands-list");
@@ -242,6 +265,7 @@ function renderStatus(st) {
     ["Sondaggi attivi", st.active_polls],
     ["Giveaway attivi", st.active_giveaways],
     ["Applications", st.applications],
+    ["Ticket aperti", st.active_tickets],
     ["Ruoli in cache", st.roles_cached],
     ["Immagine benvenuto", st.welcome_image ? "Caricata" : "Mancante"],
   ];
@@ -270,6 +294,9 @@ function collect() {
   out.applications = out.applications || {};
   out.applications.questions = document.getElementById("app-questions").value
     .split("\n").map(s=>s.trim()).filter(Boolean);
+  out.tickets = out.tickets || {};
+  out.tickets.support_role_ids = Array.from(document.getElementById("ticket-support-roles").selectedOptions)
+    .map(o=>Number(o.value));
   for (const name of Object.keys(out.commands || {})) {
     const cfg = out.commands[name];
     cfg.enabled = document.getElementById("en-"+name).checked;
