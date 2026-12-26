@@ -1,4 +1,4 @@
-"""Automatic thank-you and heart reaction when a member boosts Navy."""
+"""Ringraziamento automatico e reazione cuore per i boost di Navy."""
 
 from __future__ import annotations
 
@@ -7,9 +7,9 @@ import logging
 import discord
 from discord.ext import commands
 
+from navy_bot import settings
+
 LOG = logging.getLogger("navy.boost")
-BOOST_CHANNEL_ID = 1584601586582163627
-HEART = "❤️"
 
 BOOST_TYPES = {
     discord.MessageType.premium_guild_subscription,
@@ -25,16 +25,20 @@ class BoostCog(commands.Cog):
         self.thanks_sent: set[tuple[int, str]] = set()
 
     async def _channel(self):
-        channel = self.bot.get_channel(BOOST_CHANNEL_ID)
+        channel_id = settings.get("channels.boost", 1584601586582163627)
+        channel = self.bot.get_channel(channel_id)
         if channel is None:
             try:
-                channel = await self.bot.fetch_channel(BOOST_CHANNEL_ID)
+                channel = await self.bot.fetch_channel(channel_id)
             except (discord.NotFound, discord.Forbidden, discord.HTTPException) as exc:
-                LOG.warning("Could not access the boost channel: %s", exc)
+                LOG.warning("[BOOST] Canale %s non accessibile: %s", channel_id, exc)
                 return None
         return channel if isinstance(channel, discord.TextChannel) else None
 
     async def _react_to_boost_message(self, channel: discord.TextChannel, member: discord.Member) -> None:
+        emoji = settings.get("boost.emoji", "❤️")
+        if not emoji:
+            return
         names = {member.name.casefold(), member.display_name.casefold()}
         try:
             async for message in channel.history(limit=30):
@@ -42,10 +46,10 @@ class BoostCog(commands.Cog):
                     continue
                 content = message.content.casefold()
                 if any(name in content for name in names if name):
-                    await message.add_reaction(HEART)
+                    await message.add_reaction(emoji)
                     return
         except discord.HTTPException as exc:
-            LOG.warning("Could not react to the boost message: %s", exc)
+            LOG.warning("[BOOST] Reazione al messaggio di boost fallita: %s", exc)
 
     @commands.Cog.listener()
     async def on_member_update(self, before: discord.Member, after: discord.Member) -> None:
@@ -63,13 +67,16 @@ class BoostCog(commands.Cog):
 
         await self._react_to_boost_message(channel, after)
 
+        text = settings.get("boost.message", "⚓ Grazie per il boost, {user}! 💙")
+        content = text.replace("{user}", after.mention)
         try:
             await channel.send(
-                f"⚓ Thank you for the boost, {after.mention}! 💙",
+                content,
                 allowed_mentions=discord.AllowedMentions(users=[after], roles=False, everyone=False),
             )
+            LOG.info("[BOOST] Ringraziato %s (%s) in #%s", after, after.id, channel.name)
         except discord.HTTPException as exc:
-            LOG.warning("Could not send boost thank-you: %s", exc)
+            LOG.warning("[BOOST] Invio del ringraziamento fallito: %s", exc)
 
 
 async def setup(bot: commands.Bot) -> None:

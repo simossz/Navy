@@ -1,0 +1,61 @@
+{
+  "channels": {
+    "welcome": 1584595177165819934,
+    "verify": 1584602868248485908,
+    "boost": 1584601586582163627,
+    "levels": 1584595939790688288,
+    "applications_panel": 1584628677583577190,
+    "applications_review": 1584628785699880980
+  },
+  "roles": {
+    "verified": 1584244912503787721,
+    "tag": 1584261273439445012
+  },
+  "welcome": {
+    "message": "Benvenuto, {user}!",
+    "emoji": "⚓",
+    "image": true
+  },
+  "verify": {
+    "title": "⚓ Verifica il tuo account",
+    "message": "Reagisci con ⚓ per verificarti e sbloccare il resto di Navy.",
+    "emoji": "⚓"
+  },
+  "boost": {
+    "message": "⚓ Grazie per il boost, {user}! 💙",
+    "emoji": "❤️"
+  },
+  "applications": {
+    "questions": [
+      "Ti piace il colore navy? (Sì, lo adoro / Va bene / Non proprio — e perché?)",
+      "Perché vuoi diventare membro dello staff di Navy?",
+      "Da quanto tempo sei nel server e cosa ti ha fatto restare?",
+      "Hai esperienza come moderatore o nello staff, se sì quale?",
+      "Un membro continua a infrangere le regole dopo diversi avvisi. Cosa fai?",
+      "Due membri iniziano una discussione accesa in un canale pubblico. Qual è il tuo primo passo?",
+      "Come resti imparziale quando a sbagliare è un tuo amico?",
+      "Cosa significa «rispetto» per te in una community online?",
+      "Come gestiresti spam, un raid o l'abuso dei ruoli ping?",
+      "Vedi un altro membro dello staff commettere un errore in pubblico. Cosa fai?",
+      "Quanto tempo puoi dedicare realisticamente al server ogni settimana?",
+      "Ti senti a tuo agio nell'usare ticket, log e comandi del bot per gestire le segnalazioni?",
+      "Qual è una cosa che miglioreresti di Navy?",
+      "Ti impegni a mantenere riservate le conversazioni e i log dello staff?"
+    ]
+  },
+  "levels": {
+    "xp_per_message": 25,
+    "cooldown": 20,
+    "bonus_multiplier": 10,
+    "max_xp": 100000,
+    "growth": 1.05
+  },
+  "commands": {
+    "sondaggio": {"enabled": true, "admin_only": false, "role_ids": [1584243538630279309, 1584243798228209754, 1584243915962322984, 1584243978268581909, 1584244209127399465, 1584244262332268615, 1584244307047612537, 1584244356083093645, 1584244398701412514]},
+    "giveaway": {"enabled": true, "admin_only": false, "role_ids": [1584243538630279309, 1584243798228209754, 1584243915962322984, 1584243978268581909, 1584244209127399465, 1584244262332268615, 1584244307047612537, 1584244356083093645, 1584244398701412514]},
+    "gara-livelli": {"enabled": true, "admin_only": false, "role_ids": [1584243538630279309, 1584243798228209754, 1584243915962322984, 1584243978268581909, 1584244209127399465, 1584244262332268615, 1584244307047612537, 1584244356083093645, 1584244398701412514]},
+    "pulisci": {"enabled": true, "admin_only": true, "role_ids": []},
+    "classifica": {"enabled": true, "admin_only": false, "role_ids": []},
+    "livello": {"enabled": true, "admin_only": false, "role_ids": []}
+  }
+}

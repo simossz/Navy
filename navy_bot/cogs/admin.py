@@ -1,4 +1,4 @@
-"""Administrator-only message cleanup."""
+"""Pulizia messaggi riservata agli amministratori."""
 
 from __future__ import annotations
 
@@ -8,18 +8,18 @@ import discord
 import discord.app_commands as app_commands
 from discord.ext import commands
 
-from navy_bot.utils import is_admin
+from navy_bot.utils import command_allowed
 
-LOG = logging.getLogger("navy.admin")
+LOG = logging.getLogger("navy.amministrazione")
 
 
 class AdminCog(commands.Cog):
     def __init__(self, bot: commands.Bot) -> None:
         self.bot = bot
 
-    @app_commands.command(name="clear", description="Delete recent messages from this channel")
-    @app_commands.describe(amount="Number of messages to delete (1-100)")
-    @is_admin()
+    @app_commands.command(name="pulisci", description="Elimina i messaggi recenti in questo canale")
+    @app_commands.describe(amount="Numero di messaggi da eliminare (1-100)")
+    @command_allowed("pulisci")
     async def clear(
         self,
         interaction: discord.Interaction,
@@ -27,18 +27,18 @@ class AdminCog(commands.Cog):
     ) -> None:
         await interaction.response.defer(ephemeral=True)
         if not isinstance(interaction.channel, discord.TextChannel):
-            await interaction.edit_original_response(content="🌊 Use this in a text channel.")
+            await interaction.edit_original_response(content="🌊 Usa questo comando in un canale testuale.")
             return
         try:
             deleted = await interaction.channel.purge(limit=amount)
         except discord.Forbidden:
-            await interaction.edit_original_response(content="🌊 I don't have permission to delete messages here.")
+            await interaction.edit_original_response(content="🌊 Non ho il permesso di eliminare messaggi qui.")
             return
         except discord.HTTPException as exc:
-            LOG.warning("Could not clear messages: %s", exc)
-            await interaction.edit_original_response(content="🌊 I couldn't delete those messages.")
+            LOG.warning("[PULIZIA] Eliminazione fallita: %s", exc)
+            await interaction.edit_original_response(content="🌊 Non sono riuscito a eliminare quei messaggi.")
             return
-        await interaction.edit_original_response(content=f"⚓ Deleted {len(deleted)} messages.")
+        await interaction.edit_original_response(content=f"⚓ Eliminati {len(deleted)} messaggi.")
 
 
 async def setup(bot: commands.Bot) -> None:

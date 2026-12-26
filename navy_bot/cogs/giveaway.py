@@ -1,4 +1,4 @@
-"""Start giveaways with one slash command; winners are drawn automatically."""
+"""Avvia giveaway con un comando slash; i vincitori vengono estratti automaticamente."""
 
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ import discord.app_commands as app_commands
 from discord import Embed
 from discord.ext import commands
 
-from navy_bot.utils import NAVY, can_use_commands
+from navy_bot.utils import NAVY, command_allowed
 
 LOG = logging.getLogger("navy.giveaway")
 STORE = Path(__file__).resolve().parents[2] / "data" / "giveaways.json"
@@ -23,7 +23,7 @@ GIVEAWAY_EMOJI = "🎉"
 
 
 def parse_duration(value: str) -> int | None:
-    """Parse durations like 30m, 2h, 1d, 1h30m into seconds."""
+    """Converte durate come 30m, 2h, 1d, 1h30m in secondi."""
     matches = re.findall(r"(\d+)\s*([mhd])", value.strip().casefold())
     if not matches:
         return None
@@ -45,7 +45,7 @@ class GiveawayCog(commands.Cog):
                 loaded = json.loads(STORE.read_text(encoding="utf-8"))
                 return loaded if isinstance(loaded, dict) else {}
         except (OSError, ValueError):
-            LOG.exception("Could not load giveaways.json")
+            LOG.exception("Impossibile caricare giveaways.json")
         return {}
 
     def _save(self) -> None:
@@ -53,7 +53,7 @@ class GiveawayCog(commands.Cog):
             STORE.parent.mkdir(parents=True, exist_ok=True)
             STORE.write_text(json.dumps(self.giveaways, indent=2, ensure_ascii=False), encoding="utf-8")
         except OSError:
-            LOG.exception("Could not save giveaways.json")
+            LOG.exception("Impossibile salvare giveaways.json")
 
     async def cog_load(self) -> None:
         for key, data in self.giveaways.items():
@@ -67,8 +67,8 @@ class GiveawayCog(commands.Cog):
                 delay = (ends_at - datetime.now(timezone.utc)).total_seconds()
                 self.tasks[message_id] = asyncio.create_task(self._auto_end(message_id, delay))
             except (KeyError, TypeError, ValueError):
-                LOG.warning("Skipping invalid saved giveaway %s", key)
-        LOG.info("Restored %d giveaways", len(self.giveaways))
+                LOG.warning("Giveaway salvato non valido, ignorato: %s", key)
+        LOG.info("Ripristinati %d giveaway", len(self.giveaways))
 
     def cog_unload(self) -> None:
         for task in self.tasks.values():
@@ -79,22 +79,22 @@ class GiveawayCog(commands.Cog):
         ends_at = datetime.fromisoformat(data["ends_at"])
         if ended:
             winners = data.get("winner_ids", [])
-            mention_list = ", ".join(f"<@{user_id}>" for user_id in winners) if winners else "No entries"
+            mention_list = ", ".join(f"<@{user_id}>" for user_id in winners) if winners else "Nessun partecipante"
             embed = Embed(
-                title="🎉 Giveaway ended",
+                title="🎉 Giveaway concluso",
                 description=data["prize"],
                 color=NAVY,
             )
-            embed.add_field(name="Winner(s)", value=mention_list, inline=False)
-            embed.add_field(name="Entries", value=str(len(data.get("entries", []))), inline=True)
-            embed.set_footer(text="Navy • Congratulations to the winners")
+            embed.add_field(name="Vincitore/i", value=mention_list, inline=False)
+            embed.add_field(name="Partecipanti", value=str(len(data.get("entries", []))), inline=True)
+            embed.set_footer(text="Navy • Complimenti ai vincitori")
             return embed
 
         embed = Embed(title="🎉 Giveaway", description=data["prize"], color=NAVY)
-        embed.add_field(name="Duration", value=f"Ends <t:{int(ends_at.timestamp())}:R>", inline=False)
-        embed.add_field(name="Winners", value=str(data["winners"]), inline=True)
-        embed.add_field(name="Entries", value=str(len(data.get("entries", []))), inline=True)
-        embed.set_footer(text=f"React with {GIVEAWAY_EMOJI} to enter")
+        embed.add_field(name="Durata", value=f"Termina <t:{int(ends_at.timestamp())}:R>", inline=False)
+        embed.add_field(name="Vincitori", value=str(data["winners"]), inline=True)
+        embed.add_field(name="Partecipanti", value=str(len(data.get("entries", []))), inline=True)
+        embed.set_footer(text=f"Reagisci con {GIVEAWAY_EMOJI} per partecipare")
         return embed
 
     async def _refresh(self, message_id: int, data: dict) -> None:
@@ -106,7 +106,7 @@ class GiveawayCog(commands.Cog):
                 message = await channel.fetch_message(message_id)
                 await message.edit(embed=self._embed(data, ended=bool(data.get("ended"))))
         except (discord.NotFound, discord.Forbidden, discord.HTTPException) as exc:
-            LOG.warning("Could not refresh giveaway %s: %s", message_id, exc)
+            LOG.warning("Aggiornamento giveaway %s fallito: %s", message_id, exc)
 
     @commands.Cog.listener()
     async def on_raw_reaction_add(self, payload: discord.RawReactionActionEvent) -> None:
@@ -139,7 +139,7 @@ class GiveawayCog(commands.Cog):
         except asyncio.CancelledError:
             pass
         except Exception:
-            LOG.exception("Could not end giveaway %s", message_id)
+            LOG.exception("Chiusura giveaway %s fallita", message_id)
 
     async def _finish(self, message_id: int) -> None:
         data = self.giveaways.get(str(message_id))
@@ -169,30 +169,30 @@ class GiveawayCog(commands.Cog):
             winners = data["winner_ids"]
             text = (
                 ", ".join(f"<@{user_id}>" for user_id in winners)
-                if winners else "No one entered this giveaway."
+                if winners else "Nessuno ha partecipato a questo giveaway."
             )
             try:
                 await channel.send(
                     embed=Embed(
-                        title="🎉 Giveaway results",
+                        title="🎉 Risultati del giveaway",
                         description=f"**{data['prize']}**\n\n{text}",
                         color=NAVY,
-                    ).set_footer(text="Navy • Thanks for taking part"),
+                    ).set_footer(text="Navy • Grazie a tutti per la partecipazione"),
                     allowed_mentions=discord.AllowedMentions(users=True),
                 )
             except discord.HTTPException as exc:
-                LOG.warning("Could not announce giveaway winners: %s", exc)
+                LOG.warning("Annuncio dei vincitori fallito: %s", exc)
 
         task = self.tasks.pop(message_id, None)
         if task and task is not asyncio.current_task():
             task.cancel()
 
-    @app_commands.command(name="giveaway", description="Start a giveaway in this channel")
-    @can_use_commands()
+    @app_commands.command(name="giveaway", description="Avvia un giveaway in questo canale")
+    @command_allowed("giveaway")
     @app_commands.describe(
-        prize="What participants can win",
-        duration="How long it runs: 30m, 2h, 1d, 1h30m (max 7d)",
-        winners="How many winners to draw (1–10)",
+        prize="Premio in palio",
+        duration="Durata: 30m, 2h, 1d, 1h30m (max 7 giorni)",
+        winners="Numero di vincitori (1–10)",
     )
     async def giveaway(
         self,
@@ -203,16 +203,16 @@ class GiveawayCog(commands.Cog):
     ) -> None:
         await interaction.response.defer(ephemeral=True)
         if interaction.guild is None or not isinstance(interaction.channel, discord.TextChannel):
-            await interaction.edit_original_response(content="🌊 Use this command in a server text channel.")
+            await interaction.edit_original_response(content="🌊 Usa questo comando in un canale testuale del server.")
             return
         if len(prize) > 500:
-            await interaction.edit_original_response(content="🌊 Keep the prize under 500 characters.")
+            await interaction.edit_original_response(content="🌊 Il premio deve essere sotto i 500 caratteri.")
             return
 
         seconds = parse_duration(duration)
         if seconds is None:
             await interaction.edit_original_response(
-                content="🌊 Use a duration like 30m, 2h, 1d, or 1h30m (1 minute to 7 days)."
+                content="🌊 Usa una durata come 30m, 2h, 1d o 1h30m (da 1 minuto a 7 giorni)."
             )
             return
 
@@ -231,9 +231,9 @@ class GiveawayCog(commands.Cog):
             message = await interaction.channel.send(embed=self._embed(data, ended=False))
             await message.add_reaction(GIVEAWAY_EMOJI)
         except discord.HTTPException as exc:
-            LOG.warning("Could not start giveaway: %s", exc)
+            LOG.warning("Avvio giveaway fallito: %s", exc)
             await interaction.edit_original_response(
-                content="🌊 I couldn't post the giveaway. Check my permissions in this channel."
+                content="🌊 Impossibile pubblicare il giveaway. Controlla i miei permessi nel canale."
             )
             return
 
@@ -241,7 +241,7 @@ class GiveawayCog(commands.Cog):
         self._save()
         self.tasks[message.id] = asyncio.create_task(self._auto_end(message.id, seconds))
         await interaction.edit_original_response(
-            content=f"🎉 Giveaway started in {interaction.channel.mention}: {message.jump_url}"
+            content=f"🎉 Giveaway avviato in {interaction.channel.mention}: {message.jump_url}"
         )
 
 

@@ -1,1 +1,1 @@
-"""Navy bot cogs."""
+"""Cog del bot Navy."""

@@ -1,21 +1,15 @@
-"""Automatic Navy welcome embeds for new members."""
+"""Messaggio di benvenuto semplice per i nuovi membri di Navy."""
 
 from __future__ import annotations
 
 import logging
 
 import discord
-from discord import Embed
 from discord.ext import commands
 
-from navy_bot.utils import NAVY
+from navy_bot import settings
 
 LOG = logging.getLogger("navy.welcome")
-WELCOME_CHANNEL_ID = 1584595177165819934
-RULES_CHANNEL_URL = "https://discord.com/channels/1584242140387483739/1584255901584597042"
-ROLES_CHANNEL_URL = "https://discord.com/channels/1584242140387483739/1584255972300562482"
-UPDATES_CHANNEL_URL = "https://discord.com/channels/1584242140387483739/1584255979602845927"
-SUPPORT_CHANNEL_URL = "https://discord.com/channels/1584242140387483739/1584595177165819934"
 
 
 class WelcomeCog(commands.Cog):
@@ -24,54 +18,46 @@ class WelcomeCog(commands.Cog):
 
     @commands.Cog.listener()
     async def on_member_join(self, member: discord.Member) -> None:
-        channel = self.bot.get_channel(WELCOME_CHANNEL_ID)
+        channel_id = settings.get("channels.welcome", 1584595177165819934)
+        channel = self.bot.get_channel(channel_id)
         if channel is None:
             try:
-                channel = await self.bot.fetch_channel(WELCOME_CHANNEL_ID)
+                channel = await self.bot.fetch_channel(channel_id)
             except (discord.NotFound, discord.Forbidden, discord.HTTPException) as exc:
-                LOG.warning("Could not find or access the welcome channel: %s", exc)
+                LOG.error("[BENVENUTO] Canale %s non accessibile: %s", channel_id, exc)
                 return
 
         if not isinstance(channel, discord.TextChannel):
-            LOG.error("Configured welcome channel %s is not a text channel", WELCOME_CHANNEL_ID)
+            LOG.error("[BENVENUTO] Il canale %s non è un canale testuale", channel_id)
             return
 
-        embed = Embed(
-            title="⚓ Welcome aboard Navy!",
-            description=(
-                f"A warm welcome to {member.mention}! 💙\n\n"
-                "We’re glad you’ve joined the crew. Take a moment to explore the community and make yourself at home."
-            ),
-            color=NAVY,
-            timestamp=discord.utils.utcnow(),
-        )
-        embed.set_author(name="NAVY  •  WELCOME ABOARD")
-        if member.guild.icon:
-            embed.set_author(name="NAVY  •  WELCOME ABOARD", icon_url=member.guild.icon.url)
-        embed.set_thumbnail(url=member.display_avatar.url)
-        embed.add_field(
-            name="🌊 Start here",
-            value=(
-                f"[📜 Read the server rules]({RULES_CHANNEL_URL})\n"
-                f"[🎭 Choose your roles]({ROLES_CHANNEL_URL})\n"
-                f"[📢 Check the latest updates]({UPDATES_CHANNEL_URL})"
-            ),
-            inline=False,
-        )
-        embed.add_field(
-            name="🆘 Need support?",
-            value=f"[Visit the support channel]({SUPPORT_CHANNEL_URL}) and the team will help you.",
-            inline=False,
-        )
-        embed.set_footer(text="💙 NAVY  •  BE KIND, HAVE FUN, STAY AWHILE")
+        text = settings.get("welcome.message", "Benvenuto, {user}!")
+        content = text.replace("{user}", member.mention)
+        emoji = settings.get("welcome.emoji", "⚓")
+        image_path = self.bot.base_dir / "assets" / "welcome.png"
+        use_image = bool(settings.get("welcome.image", True)) and image_path.exists()
+        file = discord.File(image_path, filename="welcome.png") if use_image else None
 
         try:
-            await channel.send(
-                embed=embed,
+            message = await channel.send(
+                content,
+                file=file,
                 allowed_mentions=discord.AllowedMentions(users=[member], roles=False, everyone=False),
             )
         except discord.HTTPException as exc:
-            LOG.warning("Could not send welcome message for %s: %s", member.id, exc)
+            LOG.error("[BENVENUTO] Invio fallito per %s (%s): %s", member, member.id, exc)
+            return
+
+        if emoji:
+            try:
+                await message.add_reaction(emoji)
+            except discord.HTTPException as exc:
+                LOG.warning("[BENVENUTO] Reazione non aggiunta al messaggio %s: %s", message.id, exc)
+
+        LOG.info(
+            "[BENVENUTO] %s (%s) -> #%s | immagine=%s | reazione=%s",
+            member, member.id, channel.name, "si" if file else "no", emoji or "nessuna",
+        )
 
 
 async def setup(bot: commands.Bot) -> None:

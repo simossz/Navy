@@ -1,1 +1,1 @@
-"""Navy community bot package."""
+"""Pacchetto del bot della community Navy."""

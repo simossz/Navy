@@ -1,4 +1,4 @@
-"""One public slash command for customizable, interactive Navy polls."""
+"""Comando slash per sondaggi personalizzati e interattivi di Navy."""
 
 from __future__ import annotations
 
@@ -14,15 +14,15 @@ import discord.app_commands as app_commands
 from discord import Embed
 from discord.ext import commands
 
-from navy_bot.utils import NAVY, can_use_commands
+from navy_bot.utils import NAVY, command_allowed
 
-LOG = logging.getLogger("navy.polls")
+LOG = logging.getLogger("navy.sondaggi")
 STORE = Path(__file__).resolve().parents[2] / "data" / "polls.json"
 EMOJIS = ("1️⃣", "2️⃣", "3️⃣", "4️⃣")
 
 
 class PollView(discord.ui.View):
-    """Persistent vote buttons for one poll message."""
+    """Pulsanti di voto persistenti per un sondaggio."""
 
     def __init__(self, message_id: int, options: list[str], ended: bool = False) -> None:
         super().__init__(timeout=None)
@@ -40,7 +40,7 @@ class PollView(discord.ui.View):
                 cog = interaction.client.get_cog("PollsCog")
                 if cog is None:
                     await interaction.response.send_message(
-                        "🌊 Polls are temporarily unavailable. Please try again shortly.",
+                        "🌊 I sondaggi non sono disponibili al momento. Riprova tra poco.",
                         ephemeral=True,
                     )
                     return
@@ -63,7 +63,7 @@ class PollsCog(commands.Cog):
                 loaded = json.loads(STORE.read_text(encoding="utf-8"))
                 return loaded if isinstance(loaded, dict) else {}
         except (OSError, ValueError):
-            LOG.exception("Could not load saved polls")
+            LOG.exception("Impossibile caricare i sondaggi salvati")
         return {}
 
     def _save(self) -> None:
@@ -71,13 +71,13 @@ class PollsCog(commands.Cog):
             STORE.parent.mkdir(parents=True, exist_ok=True)
             STORE.write_text(json.dumps(self.polls, indent=2, ensure_ascii=False), encoding="utf-8")
         except OSError:
-            LOG.exception("Could not save poll data")
+            LOG.exception("Impossibile salvare i dati dei sondaggi")
 
     async def cog_load(self) -> None:
         for key, data in self.polls.items():
             try:
                 message_id = int(key)
-                data.setdefault("title", "Navy Community Poll")
+                data.setdefault("title", "Sondaggio di Navy")
                 data.setdefault("color", f"#{NAVY.value:06X}")
                 data.setdefault("votes", {})
                 data.setdefault("ended", False)
@@ -90,8 +90,8 @@ class PollsCog(commands.Cog):
                     remaining = (datetime.fromisoformat(end_at) - datetime.now(timezone.utc)).total_seconds()
                     self.tasks[message_id] = asyncio.create_task(self._auto_end(message_id, remaining))
             except (KeyError, TypeError, ValueError):
-                LOG.warning("Skipping invalid saved poll %s", key)
-        LOG.info("Restored %d polls", len(self.polls))
+                LOG.warning("Sondaggio salvato non valido, ignorato: %s", key)
+        LOG.info("Ripristinati %d sondaggi", len(self.polls))
 
     def cog_unload(self) -> None:
         for task in self.tasks.values():
@@ -127,28 +127,28 @@ class PollsCog(commands.Cog):
         is_ended = data.get("ended", False) if ended is None else ended
         color = self._color(data.get("color", "#172C53")) or NAVY
         embed = Embed(
-            title=f"⚓ {data.get('title', 'Navy Community Poll')}",
+            title=f"⚓ {data.get('title', 'Sondaggio di Navy')}",
             description=data["question"],
             color=color,
             timestamp=discord.utils.utcnow(),
         )
-        embed.set_author(name="NAVY  •  COMMUNITY POLL")
+        embed.set_author(name="NAVY  •  SONDAGGIO")
 
         for index, option in enumerate(data["options"]):
             count = counts[index]
             percent = round(count / total * 100) if total else 0
             embed.add_field(
                 name=f"{EMOJIS[index]}  {option}",
-                value=f"`{self._bar(percent)}` **{percent}%**  ·  {count} vote{'s' if count != 1 else ''}",
+                value=f"`{self._bar(percent)}` **{percent}%**  ·  {count} voto{'i' if count != 1 else ''}",
                 inline=False,
             )
 
         if is_ended:
-            footer = f"💙 POLL CLOSED  •  {total} vote{'s' if total != 1 else ''}"
+            footer = f"💙 SONDAGGIO CHIUSO  •  {total} voto{'i' if total != 1 else ''}"
         else:
             end_at = data.get("end_at")
-            closing = f"  •  Closes <t:{int(datetime.fromisoformat(end_at).timestamp())}:R>" if end_at else ""
-            footer = f"💙 {total} vote{'s' if total != 1 else ''}{closing}  •  Click an option to vote"
+            closing = f"  •  Chiude <t:{int(datetime.fromisoformat(end_at).timestamp())}:R>" if end_at else ""
+            footer = f"💙 {total} voto{'i' if total != 1 else ''}{closing}  •  Clicca un'opzione per votare"
         embed.set_footer(text=footer)
         return embed
 
@@ -180,33 +180,33 @@ class PollsCog(commands.Cog):
         await interaction.response.defer(ephemeral=True)
 
         if interaction.guild is None:
-            await interaction.edit_original_response(content="🌊 Polls can only be created inside a server.")
+            await interaction.edit_original_response(content="🌊 I sondaggi si possono creare solo in un server.")
             return
         if len(title) > 200 or len(question) > 1000 or any(len(option) > 80 for option in options):
             await interaction.edit_original_response(
-                content="🌊 Keep the title under 200 characters, the question under 1,000, and each option under 80."
+                content="🌊 Titolo max 200 caratteri, domanda max 1.000, ogni opzione max 80."
             )
             return
 
         color = self._color(color_hex)
         if color is None:
             await interaction.edit_original_response(
-                content="🌊 Enter a valid hex color, such as `#172C53`."
+                content="🌊 Inserisci un colore esadecimale valido, ad esempio `#172C53`."
             )
             return
 
         options = [option.strip() for option in options if option and option.strip()]
         if len(options) < 2:
-            await interaction.edit_original_response(content="🌊 A poll needs at least two non-empty options.")
+            await interaction.edit_original_response(content="🌊 Servono almeno due opzioni non vuote.")
             return
         if len(set(option.casefold() for option in options)) != len(options):
-            await interaction.edit_original_response(content="🌊 Please make each poll option unique.")
+            await interaction.edit_original_response(content="🌊 Le opzioni del sondaggio devono essere diverse.")
             return
 
         channel = await self._poll_channel(interaction)
         if not isinstance(channel, discord.TextChannel):
             await interaction.edit_original_response(
-                content="🌊 I couldn't find a text channel for this poll. Run `/poll` in a text channel or set `poll_channel_id`."
+                content="🌊 Canale testuale non trovato. Usa `/sondaggio` in un canale testuale o imposta `poll_channel_id`."
             )
             return
 
@@ -230,9 +230,9 @@ class PollsCog(commands.Cog):
             await message.edit(view=view)
             self.bot.add_view(view, message_id=message.id)
         except discord.HTTPException as exc:
-            LOG.warning("Could not create poll: %s", exc)
+            LOG.warning("Creazione sondaggio fallita: %s", exc)
             await interaction.edit_original_response(
-                content="🌊 I couldn't post the poll. Check that I can view and send messages in the channel."
+                content="🌊 Impossibile pubblicare il sondaggio. Controlla i permessi del bot nel canale."
             )
             return
 
@@ -240,16 +240,16 @@ class PollsCog(commands.Cog):
             self._auto_end(message.id, duration_hours * 3600)
         )
         await interaction.edit_original_response(
-            content=f"💙 Your poll is live in {channel.mention}: {message.jump_url}"
+            content=f"💙 Sondaggio attivo in {channel.mention}: {message.jump_url}"
         )
 
     async def cast_vote(self, interaction: discord.Interaction, message_id: int, choice: int) -> None:
         data = self.polls.get(str(message_id))
         if data is None or data.get("ended"):
-            await interaction.response.send_message("🌊 This poll has ended or is unavailable.", ephemeral=True)
+            await interaction.response.send_message("🌊 Questo sondaggio è terminato o non disponibile.", ephemeral=True)
             return
         if choice < 0 or choice >= len(data["options"]):
-            await interaction.response.send_message("🌊 That poll option is no longer available.", ephemeral=True)
+            await interaction.response.send_message("🌊 Questa opzione non è più disponibile.", ephemeral=True)
             return
 
         await interaction.response.defer(ephemeral=True)
@@ -264,14 +264,14 @@ class PollsCog(commands.Cog):
                     view=PollView(message_id, data["options"]),
                 )
         except discord.HTTPException as exc:
-            LOG.warning("Could not refresh poll after a vote: %s", exc)
+            LOG.warning("Aggiornamento sondaggio dopo il voto fallito: %s", exc)
 
         if previous == choice:
-            reply = f"💙 Your vote for **{data['options'][choice]}** is already counted."
+            reply = f"💙 Hai già votato **{data['options'][choice]}**."
         elif previous is not None:
-            reply = f"⚓ Your vote has been changed to **{data['options'][choice]}**."
+            reply = f"⚓ Il tuo voto è stato cambiato in **{data['options'][choice]}**."
         else:
-            reply = f"💙 Vote counted: **{data['options'][choice]}**."
+            reply = f"💙 Voto registrato: **{data['options'][choice]}**."
         await interaction.followup.send(reply, ephemeral=True)
 
     async def _auto_end(self, message_id: int, delay: float) -> None:
@@ -281,7 +281,7 @@ class PollsCog(commands.Cog):
         except asyncio.CancelledError:
             pass
         except Exception:
-            LOG.exception("Could not automatically close poll %s", message_id)
+            LOG.exception("Chiusura automatica del sondaggio %s fallita", message_id)
 
     async def _finish_poll(self, message_id: int) -> None:
         data = self.polls.get(str(message_id))
@@ -301,23 +301,23 @@ class PollsCog(commands.Cog):
                     view=PollView(message_id, data["options"], ended=True),
                 )
         except (discord.NotFound, discord.Forbidden, discord.HTTPException) as exc:
-            LOG.warning("Could not close poll %s: %s", message_id, exc)
+            LOG.warning("Impossibile chiudere il sondaggio %s: %s", message_id, exc)
 
         task = self.tasks.pop(message_id, None)
         if task and task is not asyncio.current_task():
             task.cancel()
 
-    @app_commands.command(name="poll", description="Create a customizable Navy poll embed")
-    @can_use_commands()
+    @app_commands.command(name="sondaggio", description="Crea un sondaggio personalizzato di Navy")
+    @command_allowed("sondaggio")
     @app_commands.describe(
-        title="Title shown at the top of the poll embed",
-        question="The question or description for your poll",
-        option_one="First choice",
-        option_two="Second choice",
-        option_three="Optional third choice",
-        option_four="Optional fourth choice",
-        duration_hours="How long voting stays open (1–168 hours)",
-        color_hex="Embed accent color in hex, for example #172C53",
+        title="Titolo del sondaggio",
+        question="Domanda del sondaggio",
+        option_one="Prima opzione",
+        option_two="Seconda opzione",
+        option_three="Terza opzione (opzionale)",
+        option_four="Quarta opzione (opzionale)",
+        duration_hours="Durata del voto in ore (1–168)",
+        color_hex="Colore dell'embed in hex, ad esempio #172C53",
     )
     async def poll(
         self,
