@@ -29,7 +29,7 @@ PALETTE = [
     (1584252898962051312, "Azzurro", 0x69BDEC),
     (1584254315772776600, "Acciaio", 0x648BB9),
     (1584253893401903174, "Cobalto", 0x2563C1),
-    (1584254236831518751, "Ardesia", 0x394D74),
+    (1584254236831518751, "Blu Scuro", 0x184599),
     (1584245286472130652, "Blu Notte", 0x172C53),
 ]
 
@@ -54,8 +54,12 @@ async def main() -> None:
                 )
                 LOG.info("[CREATO] %s (#%06X) -> %s", name, color, role.id)
                 continue
-            await role.edit(name=name, color=discord.Color(color), reason="Palette colori Navy")
-            LOG.info("[AGGIORNATO] %s (#%06X) -> %s", name, color, role.id)
+            # Per il Blu Scuro aggiorno solo il colore, lasciando il nome scelto sul server.
+            kwargs = {"reason": "Palette colori Navy", "color": discord.Color(color)}
+            if role_id != 1584254236831518751:
+                kwargs["name"] = name
+            await role.edit(**kwargs)
+            LOG.info("[AGGIORNATO] %s (#%06X) -> %s", role.name, color, role.id)
 
         LOG.info("[FINE] Palette applicata: %d ruoli", len(PALETTE))
 
